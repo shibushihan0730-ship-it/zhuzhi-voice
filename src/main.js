@@ -84,7 +84,22 @@ $('splitBtn').onclick=()=>{if(recording)return;const parts=splitText($('scriptIn
 $('addSentenceBtn').onclick=()=>{const t=prompt('请输入新句子的内容：');if(t?.trim()){const s=createSentence(t.trim());activeProject.sentences.push(s);currentId=s.id;activeSave();renderEditor();}};
 $('recordBtn').onclick=startRecording;$('stopBtn').onclick=stopRecording;$('playBtn').onclick=playCurrent;$('playAllBtn').onclick=playAll;$('redoBtn').onclick=()=>{const s=activeProject?.sentences.find(x=>x.id===currentId);if(s&&confirm('重新录制会替换当前句子的旧录音，确定继续吗？')){s.audio=null;s.stale=false;activeSave();renderEditor();startRecording();}};
 $('prevBtn').onclick=()=>{const i=activeProject.sentences.findIndex(s=>s.id===currentId);if(i>0)selectSentence(activeProject.sentences[i-1].id);};$('nextBtn').onclick=()=>{const i=activeProject.sentences.findIndex(s=>s.id===currentId);if(i<activeProject.sentences.length-1)selectSentence(activeProject.sentences[i+1].id);};
-$('singleExportBtn').onclick=exportOne;$('zipExportBtn').onclick=exportZip;$('mergeExportBtn').onclick=exportMerged;$('backupBtn').onclick=()=>backupProjects([activeProject],`${titleName()}.json`);$('backupAllBtn').onclick=()=>backupProjects(projects,'逐字_VOICE_全部项目备份.json');$('renameBtn').onclick=()=>{const n=prompt('项目标题：',activeProject.title);if(n?.trim()){$('projectTitle').value=n.trim();activeProject.title=n.trim();activeSave();}};
+
+async function runExportTest(name, action){
+  notify(name + '：按钮已触发，正在处理…');
+  console.log('[导出诊断]', name, '已触发');
+  try{
+    await action();
+  }catch(e){
+    console.error('[导出诊断]', name, e);
+    notify(name + '失败：' + (e?.message || String(e)));
+  }
+}
+
+$('singleExportBtn').onclick=()=>runExportTest('单句 MP3 导出',exportOne);
+$('zipExportBtn').onclick=()=>runExportTest('ZIP 导出',exportZip);
+$('mergeExportBtn').onclick=()=>runExportTest('合并 MP3 导出',exportMerged);
+$('backupBtn').onclick=()=>backupProjects([activeProject],`${titleName()}.json`);$('backupAllBtn').onclick=()=>backupProjects(projects,'逐字_VOICE_全部项目备份.json');$('renameBtn').onclick=()=>{const n=prompt('项目标题：',activeProject.title);if(n?.trim()){$('projectTitle').value=n.trim();activeProject.title=n.trim();activeSave();}};
 $('restoreAllBtn').onclick=()=>$('restoreFile').click();$('restoreFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await restoreProjects(f);}catch(err){notify('恢复失败：'+err.message);}finally{e.target.value='';}};
 $('clearDataBtn').onclick=async()=>{if(!confirm('确定清空全部本地项目和录音吗？此操作不可恢复。'))return;if(!confirm('再次确认：你已经将需要保留的项目备份到设备外了吗？'))return;for(const p of projects)await dbDelete(p.id);activeProject=null;await refreshProjects();view('home');notify('本地项目已清空');};
 $('restoreFile').accept='.json,application/json';
