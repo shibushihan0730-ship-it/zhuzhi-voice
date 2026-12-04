@@ -1,6 +1,6 @@
 import './style.css';
 import JSZip from 'jszip';
-import lamejs from 'lamejs';
+import * as lamejs from '@breezystack/lamejs';
 
 const $ = id => document.getElementById(id);
 const DB_NAME = 'zhuzhi_voice_v2';
