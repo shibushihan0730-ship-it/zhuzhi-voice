@@ -33,7 +33,110 @@ jobs:
 
       - name: Build web app
         run: npm run build
+      - name: Add native Downloads plugin
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import textwrap
 
+          java_dir = Path("android/app/src/main/java/com/zhuzhivoice/app")
+          java_dir.mkdir(parents=True, exist_ok=True)
+
+          plugin = r"""
+          package com.zhuzhivoice.app;
+
+          import android.content.ContentValues;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Environment;
+          import android.provider.MediaStore;
+          import android.util.Base64;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.io.OutputStream;
+
+          @CapacitorPlugin(name = "NativeDownloads")
+          public class NativeDownloadsPlugin extends Plugin {
+              @PluginMethod
+              public void saveToDownloads(PluginCall call) {
+                  String filename = call.getString("filename");
+                  String dataBase64 = call.getString("dataBase64");
+                  String mimeType = call.getString("mimeType", "application/octet-stream");
+
+                  if (filename == null || dataBase64 == null) {
+                      call.reject("缺少文件名或文件内容");
+                      return;
+                  }
+                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                      call.reject("当前 Android 版本暂不支持直接保存到下载目录");
+                      return;
+                  }
+
+                  Uri uri = null;
+                  try {
+                      byte[] bytes = Base64.decode(dataBase64, Base64.DEFAULT);
+                      ContentValues values = new ContentValues();
+                      values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+                      values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+                      values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                      values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+                      uri = getContext().getContentResolver().insert(
+                          MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                      if (uri == null) throw new Exception("无法创建下载文件");
+
+                      try (OutputStream output = getContext().getContentResolver().openOutputStream(uri)) {
+                          if (output == null) throw new Exception("无法写入下载文件");
+                          output.write(bytes);
+                          output.flush();
+                      }
+
+                      ContentValues complete = new ContentValues();
+                      complete.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                      getContext().getContentResolver().update(uri, complete, null, null);
+
+                      JSObject result = new JSObject();
+                      result.put("uri", uri.toString());
+                      result.put("filename", filename);
+                      call.resolve(result);
+                  } catch (Exception e) {
+                      if (uri != null) getContext().getContentResolver().delete(uri, null, null);
+                      call.reject("保存到下载目录失败：" + e.getMessage(), e);
+                  }
+              }
+          }
+          """
+          (java_dir / "NativeDownloadsPlugin.java").write_text(
+              textwrap.dedent(plugin).lstrip()
+          )
+
+          candidates = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if not candidates:
+              raise SystemExit("找不到 MainActivity.java")
+          main = candidates[0]
+          source = main.read_text()
+
+          if "NativeDownloadsPlugin" not in source:
+              source = source.replace(
+                  "import com.getcapacitor.BridgeActivity;",
+                  "import com.getcapacitor.BridgeActivity;\nimport com.zhuzhivoice.app.NativeDownloadsPlugin;"
+              )
+              source = source.replace(
+                  "public class MainActivity extends BridgeActivity {",
+                  """public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(android.os.Bundle savedInstanceState) {
+                  registerPlugin(NativeDownloadsPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }"""
+              )
+              main.write_text(source)
+
+          print("Native Downloads plugin registered.")
+          PY
       - name: Generate Android project
         run: npx cap add android
 
