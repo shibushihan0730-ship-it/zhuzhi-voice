@@ -15,7 +15,7 @@
     "@capacitor/android": "^6.2.0",
     "@capacitor/core": "^6.2.0",
     "jszip": "^3.10.1",
-    "lamejs": "^1.2.1"
+    "@breezystack/lamejs": "^1.2.7"
   },
   "devDependencies": {
     "@capacitor/cli": "^6.2.0",
