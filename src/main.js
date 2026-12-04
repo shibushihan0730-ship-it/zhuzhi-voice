@@ -62,7 +62,25 @@ function stopRecording(){if(recorder&&recording){$('stopBtn').disabled=true;reco
 function playBlob(blob){if(playback){playback.pause();playback=null;}const url=URL.createObjectURL(blob);playback=new Audio(url);playback.onended=()=>URL.revokeObjectURL(url);playback.play().catch(e=>notify('播放失败：'+e.message));}
 function playCurrent(){const s=activeProject?.sentences.find(x=>x.id===currentId);if(s?.audio)playBlob(s.audio);}
 async function playAll(){const list=(activeProject?.sentences||[]).filter(s=>s.audio&&!s.stale);if(!list.length){notify('没有可连续播放的有效录音');return;}for(const s of list){await new Promise(resolve=>{const url=URL.createObjectURL(s.audio);const a=new Audio(url);a.onended=()=>{URL.revokeObjectURL(url);resolve();};a.onerror=()=>{URL.revokeObjectURL(url);resolve();};a.play().catch(()=>resolve());});}}
-function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+async function download(blob,name){
+ if(Capacitor.isNativePlatform()){
+  const dataBase64=await blob64(blob);
+  await NativeDownloads.saveToDownloads({
+   filename:name,
+   dataBase64,
+   mimeType:blob.type||'application/octet-stream'
+  });
+  return;
+ }
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+ a.href=url;
+ a.download=name;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
 function setExportProgress(p,label){$('exportProgress').classList.remove('hidden');$('exportBar').style.width=p+'%';$('exportLabel').textContent=label;}
 function finishExport(){setTimeout(()=>$('exportProgress').classList.add('hidden'),1200);}
 function titleName(){return safeName(activeProject?.title,'逐字_VOICE_未命名项目');}
