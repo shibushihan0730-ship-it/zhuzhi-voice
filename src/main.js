@@ -40,7 +40,7 @@ async function createNew(){
   const button=$('newProjectBtn');
   if(button)button.disabled=true;
   try{
-    if(!db)throw new Error('本地数据库尚未初始化，请刷新页面后重试。');
+    if(!db)db=await openDB();
     const p=freshProject();
     await dbPut(p);
     projects.unshift(p);
