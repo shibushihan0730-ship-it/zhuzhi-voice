@@ -36,7 +36,22 @@ function renderProjects(container,items){container.innerHTML='';if(!items.length
 async function refreshProjects(){projects=(await dbAll()).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));renderRecent();if(!$('historyView').classList.contains('hidden'))renderHistory();}
 function renderRecent(){renderProjects($('recentProjects'),projects.slice(0,4));}
 function renderHistory(){const q=$('historySearch').value.trim().toLowerCase();renderProjects($('historyProjects'),projects.filter(p=>(p.title||'').toLowerCase().includes(q)));}
-function createNew(){const p=freshProject();projects.unshift(p);dbPut(p).then(()=>showEditor(p));}
+async function createNew(){
+  const button=$('newProjectBtn');
+  if(button)button.disabled=true;
+  try{
+    if(!db)throw new Error('本地数据库尚未初始化，请刷新页面后重试。');
+    const p=freshProject();
+    await dbPut(p);
+    projects.unshift(p);
+    showEditor(p);
+  }catch(e){
+    console.error('创建项目失败',e);
+    notify('创建项目失败：'+(e?.message||'本地存储不可用'));
+  }finally{
+    if(button)button.disabled=false;
+  }
+}
 function setTimer(){clearInterval(timer);timer=setInterval(()=>{const sec=Math.floor((Date.now()-startedAt)/1000);$('timer').textContent=fmt(sec);$('meterBar').style.width=((sec%8)/8*100)+'%';},200);}
 function fmt(n){return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
 function stopTracks(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}}
