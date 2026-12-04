@@ -1,7 +1,9 @@
 import './style.css';
 import JSZip from 'jszip';
 import * as lamejs from '@breezystack/lamejs';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 
+const NativeDownloads = registerPlugin('NativeDownloads');
 const $ = id => document.getElementById(id);
 const DB_NAME = 'zhuzhi_voice_v2';
 const STORE = 'projects';
